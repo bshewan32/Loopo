@@ -1,4 +1,5 @@
 import http from "node:http";
+import { analyzeRouteQuality } from "./route-quality.js";
 
 const PORT = Number(process.env.PORT || 10000);
 const GRAPH_HOPPER_KEY = process.env.GRAPH_HOPPER_API_KEY;
@@ -119,6 +120,40 @@ async function handleRoute(req, res) {
     if (!upstream.ok) {
       sendJson(res, upstream.status >= 500 ? 502 : upstream.status, {
         message: body.message || "Routing provider rejected the request",
+      });
+      return;
+    }
+
+    const path = body?.paths?.[0];
+    if (!path) {
+      sendJson(res, 502, { message: "Routing provider returned no route" });
+      return;
+    }
+
+    let quality;
+    try {
+      quality = analyzeRouteQuality(path, input.targetDistanceKm);
+    } catch (error) {
+      console.error("Route-quality analysis failed:", error.message);
+      sendJson(res, 502, { message: "Could not validate the generated route" });
+      return;
+    }
+
+    console.log("Route quality", {
+      seed: input.seed,
+      distanceKm: Number(quality.distanceKm.toFixed(1)),
+      distanceRatio: Number(quality.distanceRatio.toFixed(2)),
+      turnsPerKm: Number(quality.turnsPerKm.toFixed(2)),
+      backtrackRatio: Number(quality.backtrackRatio.toFixed(3)),
+      accepted: quality.accepted,
+      reasons: quality.reasons,
+    });
+
+    if (!quality.accepted) {
+      sendJson(res, 422, {
+        message: "The generated route was not clean enough. Please try again.",
+        code: "ROUTE_QUALITY_REJECTED",
+        reasons: quality.reasons,
       });
       return;
     }

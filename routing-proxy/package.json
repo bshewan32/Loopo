@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node --check route-quality.js && node --check route-quality.test.js",
+    "test": "node --test route-quality.test.js"
   }
 }
