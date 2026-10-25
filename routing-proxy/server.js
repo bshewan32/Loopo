@@ -7,6 +7,9 @@ const GRAPH_HOPPER_URL = "https://graphhopper.com/api/1/route";
 const MAX_BODY_BYTES = 32 * 1024;
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 30;
+// Prefer a clean loop that rounds down over a small filler spur added to hit
+// the requested number exactly. The user-facing target remains unchanged.
+const SOFT_DISTANCE_FACTOR = 0.97;
 const requestLog = new Map();
 
 function sendJson(res, status, body) {
@@ -97,7 +100,7 @@ async function handleRoute(req, res) {
     point: `${input.latitude},${input.longitude}`,
     profile: "bike",
     algorithm: "round_trip",
-    "round_trip.distance": String(Math.round(input.targetDistanceKm * 1000)),
+    "round_trip.distance": String(Math.round(input.targetDistanceKm * SOFT_DISTANCE_FACTOR * 1000)),
     "round_trip.seed": String(input.seed),
     elevation: "true",
     instructions: "true",

@@ -47,6 +47,15 @@ test("rejects a route that overshoots to fill distance", () => {
   assert.match(quality.reasons.join(" "), /overshoots/);
 });
 
+test("rejects a modest overshoot above the soft distance target", () => {
+  const route = path([
+    [-37.80, 144.95], [-37.80, 145.00], [-37.85, 145.00], [-37.85, 144.95], [-37.80, 144.95],
+  ], 22500, []);
+  const quality = analyzeRouteQuality(route, 20);
+  assert.equal(quality.accepted, false);
+  assert.match(quality.reasons.join(" "), /overshoots/);
+});
+
 test("rejects repeated corridor backtracking", () => {
   const route = path([
     [-37.80, 144.95], [-37.80, 144.97], [-37.80, 144.99], [-37.80, 145.01],

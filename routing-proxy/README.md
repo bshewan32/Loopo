@@ -57,7 +57,8 @@ curl -X POST http://localhost:10000/route \
 
 The first-pass filters intentionally reject only obvious distance-filling detours:
 
-- Distance must be between 75% and 125% of the requested distance.
+- GraphHopper receives 97% of the requested distance as a soft target, encouraging clean routes to round down rather than add a filler spur.
+- The returned route must be between 75% and 110% of the user-requested distance.
 - More than 15% of geometry points returning to an earlier corridor within roughly 35 m is rejected as backtracking.
 - Routes of at least 10 km with more than 8 meaningful turns per kilometre are rejected.
 

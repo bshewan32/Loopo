@@ -107,7 +107,7 @@ function analyzeRouteQuality(path, targetDistanceKm) {
   const reasons = [];
 
   if (distanceRatio < 0.75) reasons.push("route is substantially shorter than requested");
-  if (distanceRatio > 1.25) reasons.push("route substantially overshoots requested distance");
+  if (distanceRatio > 1.10) reasons.push("route overshoots requested distance");
   if (backtrackRatio > 0.15) reasons.push("route repeatedly returns along the same corridor");
   if (distanceKm >= 10 && turnsPerKm > 8) reasons.push("route has excessive turn density");
   if (geometryDistanceKm > 0 && Math.abs(geometryDistanceKm - distanceKm) / distanceKm > 0.08) {
