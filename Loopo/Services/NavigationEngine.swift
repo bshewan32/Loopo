@@ -117,8 +117,11 @@ class NavigationEngine: ObservableObject {
     private var activeInstructions: [RouteInstruction]   // may be reversed
 
     // Thresholds
-    private let advanceThresholdM: Double  = 60
-    private let prepareThresholdM: Double  = 300
+    /// Keep the visual and spoken cue active until the rider is genuinely at
+    /// the maneuver. The previous 60 m advance made the next cue appear late
+    /// on a bicycle, especially at 25–35 km/h.
+    private let advanceThresholdM: Double  = 28
+    private let prepareThresholdM: Double = 500
     private let onLoopThresholdM: Double   = 100
     /// Joining and staying on the loop need different corridors; otherwise an
     /// off-route state can never be reached after the rider joins.
@@ -158,6 +161,8 @@ class NavigationEngine: ObservableObject {
     private var pendingSpeech: String?
     private var speechDebounceTimer: DispatchSourceTimer?
 
+    @Published var isTurnImmediate: Bool = false
+
     // Background queue for geometry work
     private let geometryQueue = DispatchQueue(label: "com.iloop.navigation.geometry", qos: .userInteractive)
 
@@ -188,8 +193,14 @@ class NavigationEngine: ObservableObject {
             print("⚠️ AVAudioSession setup failed: \(error.localizedDescription)")
         }
 
-        self.currentInstruction = route.instructions.first
-        if let first = route.instructions.first {
+        // GraphHopper commonly begins with a zero-turn "Continue" instruction.
+        // The rider needs the first actionable maneuver, not a misleading
+        // breadcrumb-style instruction for the route origin.
+        self.currentInstructionIndex = route.instructions.firstIndex {
+            ![0, 5].contains($0.sign)
+        } ?? 0
+        self.currentInstruction = route.instructions[safe: currentInstructionIndex]
+        if let first = self.currentInstruction {
             self.distanceToNextM         = first.distanceToNextM
             self.smoothedDistanceToNextM = first.distanceToNextM
         }
@@ -255,8 +266,7 @@ class NavigationEngine: ObservableObject {
         // ── 4. Instruction advancement ───────────────────────────────────
         let instructions = activeInstructions
         guard !instructions.isEmpty else { return }
-        let nextIndex = currentInstructionIndex + 1
-        guard nextIndex < instructions.count else {
+        guard currentInstructionIndex < instructions.count else {
             if let last = routeCoordinates.last {
                 let d = location.distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
                 DispatchQueue.main.async { [weak self] in self?.distanceToNextM = d }
@@ -264,8 +274,8 @@ class NavigationEngine: ObservableObject {
             return
         }
 
-        let nextInstruction = instructions[nextIndex]
-        let manoeuvreCoord  = routeCoordinates[safe: nextInstruction.pointIndex]
+        let instruction = instructions[currentInstructionIndex]
+        let manoeuvreCoord  = routeCoordinates[safe: instruction.pointIndex]
                               ?? routeCoordinates[routeCoordinates.count - 1]
         let rawDist = location.distance(from: CLLocation(
             latitude:  manoeuvreCoord.latitude,
@@ -274,28 +284,31 @@ class NavigationEngine: ObservableObject {
 
         smoothedDistanceToNextM = smoothedDistanceToNextM * (1 - smoothingFactor)
                                 + rawDist * smoothingFactor
+        let immediate = rawDist <= advanceThresholdM
         DispatchQueue.main.async { [weak self] in self?.distanceToNextM = self?.smoothedDistanceToNextM ?? rawDist }
+        DispatchQueue.main.async { [weak self] in self?.isTurnImmediate = immediate }
 
         if rawDist <= prepareThresholdM && !prepareCueFired {
             prepareCueFired = true
-            speak("In \(nextInstruction.formattedDistance), \(nextInstruction.text)")
+            speak("In \(instruction.formattedDistance), \(instruction.text)")
         }
 
         if rawDist <= advanceThresholdM {
-            currentInstructionIndex  = nextIndex
+            currentInstructionIndex += 1
             prepareCueFired          = false
             smoothedDistanceToNextM  = 0
-            speak(nextInstruction.text)
+            let nextInstruction = instructions[safe: currentInstructionIndex]
+            speak(instruction.text)
 
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.currentInstruction = nextInstruction
+                self.currentInstruction = nextInstruction ?? instruction
 
                 // ── Arrival guard ─────────────────────────────────────────
                 // Only trigger arrival if the rider has covered ≥80% of the
                 // route distance. This prevents false arrival at ride start
                 // when the loop end coordinate is near the start coordinate.
-                let isArriveSign = nextInstruction.sign == 4 || nextInstruction.sign == -4
+                let isArriveSign = instruction.sign == 4 || instruction.sign == -4
                 let coveredEnough = self.distanceCoveredKm >= self.route.distanceKm * self.minArrivalFraction
                 if isArriveSign && coveredEnough {
                     self.hasArrived = true

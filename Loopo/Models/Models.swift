@@ -86,6 +86,23 @@ struct RouteInstruction: Identifiable {
         }
     }
 
+    /// Short, unambiguous wording for the large handlebar navigation card.
+    var shortAction: String {
+        switch sign {
+        case -3: return "U-TURN LEFT"
+        case -2: return "TURN LEFT"
+        case -1: return "SLIGHT LEFT"
+        case 0, 5: return "CONTINUE"
+        case 1: return "SLIGHT RIGHT"
+        case 2: return "TURN RIGHT"
+        case 3: return "U-TURN RIGHT"
+        case 4, -4: return "FINISH"
+        case 6: return "TAKE EXIT"
+        case 7: return "KEEP RIGHT"
+        default: return text.uppercased()
+        }
+    }
+
     /// Formatted distance string for display, e.g. "320 m" or "1.2 km".
     var formattedDistance: String {
         if distanceToNextM >= 1000 {

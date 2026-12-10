@@ -221,36 +221,41 @@ struct NavigationRideView: View {
     private var navTurnContent: some View {
         VStack(spacing: 0) {
 
+            Text(navEngine.isTurnImmediate ? "TURN NOW" : "NEXT TURN")
+                .font(.system(size: 18, weight: .black, design: .rounded))
+                .tracking(3)
+                .foregroundColor(navEngine.isTurnImmediate ? .red : Color("LoopGreen"))
+                .padding(.bottom, 18)
+
             // Giant direction arrow — fills most of the vertical space
             ZStack {
                 // Coloured background circle
                 Circle()
-                    .fill(imminentPulse
-                          ? Color.red.opacity(0.18)
-                          : Color("LoopGreen").opacity(0.12))
-                    .frame(width: 220, height: 220)
+                    .fill(navEngine.isTurnImmediate
+                          ? Color.red.opacity(0.22)
+                          : Color("LoopGreen").opacity(0.14))
+                    .frame(width: 250, height: 250)
 
                 Image(systemName: navEngine.currentInstruction?.symbolName ?? "arrow.up")
-                    .font(.system(size: 110, weight: .black))
-                    .foregroundColor(imminentPulse ? .red : Color("LoopGreen"))
-                    .scaleEffect(imminentPulse ? 1.06 : 1.0)
+                    .font(.system(size: 132, weight: .black))
+                    .foregroundColor(navEngine.isTurnImmediate ? .red : Color("LoopGreen"))
+                    .scaleEffect(navEngine.isTurnImmediate ? 1.06 : 1.0)
             }
-            .padding(.bottom, 28)
+            .padding(.bottom, 22)
 
             // Distance to turn
             Text(distanceLabel)
-                .font(.system(size: 72, weight: .black, design: .rounded))
-                .foregroundColor(imminentPulse ? .red : .white)
+                .font(.system(size: 78, weight: .black, design: .rounded))
+                .foregroundColor(navEngine.isTurnImmediate ? .red : .white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 24)
 
-            // Instruction verb
-            Text(navEngine.currentInstruction?.text ?? "Follow the route")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundColor(.white.opacity(0.85))
+            Text(navEngine.currentInstruction?.shortAction ?? "FOLLOW ROUTE")
+                .font(.system(size: 30, weight: .black, design: .rounded))
+                .foregroundColor(.white)
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
@@ -265,6 +270,13 @@ struct NavigationRideView: View {
                     .minimumScaleFactor(0.7)
                     .padding(.horizontal, 24)
                     .padding(.top, 4)
+            }
+
+            if navEngine.isTurnImmediate {
+                Text("Follow the arrow now")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundColor(.red.opacity(0.9))
+                    .padding(.top, 10)
             }
         }
     }
@@ -397,9 +409,9 @@ struct NavigationRideView: View {
                     Text(distanceLabel)
                         .font(.system(size: 18, weight: .black, design: .rounded))
                         .foregroundColor(.white)
-                    Text(navEngine.currentInstruction?.text ?? "Follow the route")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.75))
+                        Text(navEngine.currentInstruction?.shortAction ?? "FOLLOW ROUTE")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.75))
                         .lineLimit(1)
                 } else {
                     Text(loopDistanceLabel)
